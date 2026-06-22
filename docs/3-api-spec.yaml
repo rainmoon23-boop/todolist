@@ -1,0 +1,609 @@
+openapi: 3.0.0
+info:
+  title: TodoList App API
+  version: 1.0.0
+  description: |
+    TodoList 앱의 MVP REST API 명세입니다.
+    이 API는 이메일/비밀번호 기반 회원가입 및 로그인, JWT 인증,
+    개인 Todo 생성/조회/완료 처리/삭제 기능을 제공합니다.
+servers:
+  - url: http://localhost:3000/api
+    description: Local development server
+  - url: https://todolist-api.vercel.app/api
+    description: Production server
+tags:
+  - name: Auth
+    description: 회원가입, 로그인, 로그아웃 관련 API
+  - name: Todos
+    description: 개인 Todo 관리 API
+paths:
+  /auth/signup:
+    post:
+      operationId: signUp
+      tags:
+        - Auth
+      summary: 회원가입
+      description: 이메일과 비밀번호를 사용해 새 사용자 계정을 생성합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+            examples:
+              default:
+                summary: 회원가입 요청 예시
+                value:
+                  email: user@example.com
+                  password: SecurePass123!
+      responses:
+        '201':
+          description: 회원가입 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessResponse'
+              examples:
+                success:
+                  summary: 회원가입 성공 응답 예시
+                  value:
+                    message: 회원가입이 완료되었습니다.
+                    accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample
+                    user:
+                      id: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+                      email: user@example.com
+                      createdAt: '2026-06-22T15:00:00Z'
+                      updatedAt: '2026-06-22T15:00:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/DuplicateEmailError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth/login:
+    post:
+      operationId: login
+      tags:
+        - Auth
+      summary: 로그인
+      description: 등록된 이메일과 비밀번호로 로그인하고 JWT Access Token을 발급합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              default:
+                summary: 로그인 요청 예시
+                value:
+                  email: user@example.com
+                  password: SecurePass123!
+      responses:
+        '200':
+          description: 로그인 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessResponse'
+              examples:
+                success:
+                  summary: 로그인 성공 응답 예시
+                  value:
+                    message: 로그인에 성공했습니다.
+                    accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample
+                    user:
+                      id: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+                      email: user@example.com
+                      createdAt: '2026-06-22T15:00:00Z'
+                      updatedAt: '2026-06-22T15:00:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidCredentialsError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags:
+        - Auth
+      summary: 로그아웃
+      description: |
+        클라이언트에서 JWT를 제거하는 로그아웃 흐름을 위한 엔드포인트입니다.
+        서버는 별도 세션을 저장하지 않으며, 호출 성공 시 클라이언트는 저장된 토큰을 폐기해야 합니다.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 로그아웃 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              examples:
+                success:
+                  summary: 로그아웃 성공 응답 예시
+                  value:
+                    message: 로그아웃되었습니다.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /todos:
+    get:
+      operationId: listTodos
+      tags:
+        - Todos
+      summary: 내 Todo 목록 조회
+      description: 로그인한 사용자의 Todo 목록을 최신 생성순으로 조회합니다.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: 완료 상태 기준 필터
+          required: false
+          schema:
+            type: string
+            enum:
+              - all
+              - active
+              - completed
+            default: all
+      responses:
+        '200':
+          description: Todo 목록 조회 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoListResponse'
+              examples:
+                success:
+                  summary: 목록 조회 성공 응답 예시
+                  value:
+                    items:
+                      - id: 66b8082f-7163-4e00-b344-381bba8c518a
+                        userId: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+                        title: API 명세 작성하기
+                        isCompleted: false
+                        completedAt: null
+                        createdAt: '2026-06-22T15:10:00Z'
+                        updatedAt: '2026-06-22T15:10:00Z'
+                      - id: 7af3ec79-5462-4d46-b847-6ce3529cad38
+                        userId: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+                        title: ERD 검토하기
+                        isCompleted: true
+                        completedAt: '2026-06-22T15:20:00Z'
+                        createdAt: '2026-06-22T15:05:00Z'
+                        updatedAt: '2026-06-22T15:20:00Z'
+                    total: 2
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      operationId: createTodo
+      tags:
+        - Todos
+      summary: Todo 생성
+      description: 로그인한 사용자의 새 Todo를 생성합니다.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTodoRequest'
+            examples:
+              default:
+                summary: Todo 생성 요청 예시
+                value:
+                  title: API 명세 작성하기
+      responses:
+        '201':
+          description: Todo 생성 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResponse'
+              examples:
+                success:
+                  summary: Todo 생성 성공 응답 예시
+                  value:
+                    item:
+                      id: 66b8082f-7163-4e00-b344-381bba8c518a
+                      userId: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+                      title: API 명세 작성하기
+                      isCompleted: false
+                      completedAt: null
+                      createdAt: '2026-06-22T15:10:00Z'
+                      updatedAt: '2026-06-22T15:10:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /todos/{todoId}/completion:
+    patch:
+      operationId: updateTodoCompletion
+      tags:
+        - Todos
+      summary: Todo 완료 상태 변경
+      description: 로그인한 사용자의 특정 Todo 완료 상태를 변경합니다. 본인 소유가 아니거나 존재하지 않는 Todo는 동일하게 404를 반환합니다.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: todoId
+          in: path
+          required: true
+          description: 완료 상태를 변경할 Todo ID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTodoCompletionRequest'
+            examples:
+              complete:
+                summary: 완료 처리 요청 예시
+                value:
+                  isCompleted: true
+              uncomplete:
+                summary: 미완료 복구 요청 예시
+                value:
+                  isCompleted: false
+      responses:
+        '200':
+          description: 완료 상태 변경 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResponse'
+              examples:
+                success:
+                  summary: 완료 상태 변경 성공 응답 예시
+                  value:
+                    item:
+                      id: 66b8082f-7163-4e00-b344-381bba8c518a
+                      userId: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+                      title: API 명세 작성하기
+                      isCompleted: true
+                      completedAt: '2026-06-22T15:20:00Z'
+                      createdAt: '2026-06-22T15:10:00Z'
+                      updatedAt: '2026-06-22T15:20:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/TodoNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /todos/{todoId}:
+    delete:
+      operationId: deleteTodo
+      tags:
+        - Todos
+      summary: Todo 삭제
+      description: 로그인한 사용자의 특정 Todo를 삭제합니다. 본인 소유가 아니거나 존재하지 않는 Todo는 동일하게 404를 반환합니다.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: todoId
+          in: path
+          required: true
+          description: 삭제할 Todo ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Todo 삭제 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              examples:
+                success:
+                  summary: Todo 삭제 성공 응답 예시
+                  value:
+                    message: Todo가 삭제되었습니다.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/TodoNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    ValidationError:
+      description: 잘못된 요청 또는 입력값 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validationError:
+              summary: 입력값 검증 실패 예시
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 요청 값이 올바르지 않습니다.
+    DuplicateEmailError:
+      description: 이미 사용 중인 이메일
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            duplicateEmail:
+              summary: 이메일 중복 예시
+              value:
+                error:
+                  code: EMAIL_ALREADY_EXISTS
+                  message: 이미 사용 중인 이메일입니다.
+    InvalidCredentialsError:
+      description: 이메일 또는 비밀번호 불일치
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalidCredentials:
+              summary: 로그인 실패 예시
+              value:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: 이메일 또는 비밀번호가 올바르지 않습니다.
+    UnauthorizedError:
+      description: 인증 실패 또는 토큰 누락
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unauthorized:
+              summary: 인증 실패 응답 예시
+              value:
+                error:
+                  code: UNAUTHORIZED
+                  message: 인증이 필요합니다.
+    TodoNotFoundError:
+      description: 요청한 Todo를 찾을 수 없거나 접근 권한이 없음
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            todoNotFound:
+              summary: Todo 없음 예시
+              value:
+                error:
+                  code: TODO_NOT_FOUND
+                  message: 해당 Todo를 찾을 수 없습니다.
+    InternalServerError:
+      description: 서버 내부 오류
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            serverError:
+              summary: 서버 오류 응답 예시
+              value:
+                error:
+                  code: INTERNAL_SERVER_ERROR
+                  message: 서버 내부 오류가 발생했습니다.
+
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T15:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T15:00:00Z'
+
+    Todo:
+      type: object
+      required:
+        - id
+        - userId
+        - title
+        - isCompleted
+        - completedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 66b8082f-7163-4e00-b344-381bba8c518a
+        userId:
+          type: string
+          format: uuid
+          example: 8ef6c6fc-29a6-4ee3-8f0e-7b55e6e8ab11
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '.*\S.*'
+          description: 앞뒤 공백을 제거한 기준으로 비어 있지 않아야 합니다.
+          example: API 명세 작성하기
+        isCompleted:
+          type: boolean
+          example: false
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T15:10:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T15:10:00Z'
+
+    SignUpRequest:
+      type: object
+      required:
+        - email
+        - password
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          example: SecurePass123!
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          example: SecurePass123!
+
+    CreateTodoRequest:
+      type: object
+      required:
+        - title
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '.*\S.*'
+          description: 앞뒤 공백을 제거한 기준으로 비어 있지 않아야 합니다.
+          example: API 명세 작성하기
+
+    UpdateTodoCompletionRequest:
+      type: object
+      required:
+        - isCompleted
+      additionalProperties: false
+      properties:
+        isCompleted:
+          type: boolean
+          example: true
+
+    AuthSuccessResponse:
+      type: object
+      required:
+        - message
+        - accessToken
+        - user
+      properties:
+        message:
+          type: string
+          example: 로그인에 성공했습니다.
+        accessToken:
+          type: string
+          description: JWT Access Token
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample
+        user:
+          $ref: '#/components/schemas/User'
+
+    TodoResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/Todo'
+
+    TodoListResponse:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Todo'
+        total:
+          type: integer
+          minimum: 0
+          example: 2
+
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: 처리되었습니다.
+
+    ErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: 요청 값이 올바르지 않습니다.
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
